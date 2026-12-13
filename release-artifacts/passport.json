@@ -1,0 +1,11 @@
+{
+  "version": "1.0.2",
+  "commit": "77a6c9589c369b45cf375295831c35b0398bd9a1",
+  "run_number": 2,
+  "jar_name": "notification-service-1.0.2.jar",
+  "sha256": "0d51f30587cac614d05d3483f76334603c2c8cf423a32fc9689fbb851d23936a",
+  "java_version": "17",
+  "spring_boot_version": "3.2.5",
+  "supported_apis": ["1.0", "2.0"],
+  "db_schema_requirements": "Flyway migrations applied"
+}
