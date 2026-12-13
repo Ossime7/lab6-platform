@@ -1,0 +1,414 @@
+{
+  "info": {
+    "_postman_id": "5c8e8d8b-3f1a-4b5c-9d2e-1f2a3b4c5d6e",
+    "name": "Lab 5 - Variant 4 (Notifications) - FIXED",
+    "description": "Коллекция для проверки всех 17 пунктов ЛР №5 (Вариант 4).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway_url", "value": "http://localhost:8080" },
+    { "key": "enrollment_url", "value": "http://localhost:8082" },
+    { "key": "catalog_url", "value": "http://localhost:8081" },
+    { "key": "notification_url", "value": "http://localhost:8083" },
+    { "key": "payment_url", "value": "http://localhost:8085" },
+    { "key": "jwt_token", "value": "" },
+    { "key": "saga_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00. Setup",
+      "item": [
+        {
+          "name": "Get JWT Token (Student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Token received', function () { pm.response.to.have.status(200); pm.collectionVariables.set('jwt_token', pm.response.json().token); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"userId\": 100, \"role\": \"STUDENT\"}" },
+            "url": {
+              "raw": "{{gateway_url}}/auth/token",
+              "host": ["{{gateway_url}}"],
+              "path": ["auth", "token"]
+            }
+          }
+        },
+        {
+          "name": "Reset Enrollment DB",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{enrollment_url}}/api/debug/reset-db",
+              "host": ["{{enrollment_url}}"],
+              "path": ["api", "debug", "reset-db"]
+            }
+          }
+        },
+        {
+          "name": "Reset Notification DB",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{notification_url}}/api/debug/reset-db",
+              "host": ["{{notification_url}}"],
+              "path": ["api", "debug", "reset-db"]
+            }
+          }
+        },
+        {
+          "name": "Reset Payment DB",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{payment_url}}/api/debug/reset-db",
+              "host": ["{{payment_url}}"],
+              "path": ["api", "debug", "reset-db"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01. Saga - Success",
+      "item": [
+        {
+          "name": "Create Paid Enrollment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 Accepted', function () { pm.response.to.have.status(202); pm.collectionVariables.set('saga_id', pm.response.json().sagaId); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "key-success-1" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"courseId\": 1, \"userId\": 100, \"amount\": 12000.00, \"paymentMode\": \"success\"}" },
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollments/paid",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollments", "paid"]
+            }
+          }
+        },
+        {
+          "name": "Check Saga State (CONFIRMED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Saga is CONFIRMED', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().state).to.eql('CONFIRMED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{enrollment_url}}/api/sagas/{{saga_id}}",
+              "host": ["{{enrollment_url}}"],
+              "path": ["api", "sagas", "{{saga_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Saga - Declined",
+      "item": [
+        {
+          "name": "Create Paid Enrollment (Declined)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 Accepted', function () { pm.response.to.have.status(202); pm.collectionVariables.set('saga_id', pm.response.json().sagaId); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "key-declined-1" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"courseId\": 2, \"userId\": 100, \"amount\": 18500.00, \"paymentMode\": \"declined\"}" },
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollments/paid",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollments", "paid"]
+            }
+          }
+        },
+        {
+          "name": "Check Saga State (CANCELLED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Saga is CANCELLED', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().state).to.eql('CANCELLED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{enrollment_url}}/api/sagas/{{saga_id}}",
+              "host": ["{{enrollment_url}}"],
+              "path": ["api", "sagas", "{{saga_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Saga - Timeout",
+      "item": [
+        {
+          "name": "Set Timeout to 2s",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{enrollment_url}}/api/debug/saga-config?paymentTimeoutMs=2000",
+              "host": ["{{enrollment_url}}"],
+              "path": ["api", "debug", "saga-config"],
+              "query": [{ "key": "paymentTimeoutMs", "value": "2000" }]
+            }
+          }
+        },
+        {
+          "name": "Create Delayed Payment (5s)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 Accepted', function () { pm.response.to.have.status(202); pm.collectionVariables.set('saga_id', pm.response.json().sagaId); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "key-timeout-1" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"courseId\": 3, \"userId\": 100, \"amount\": 15000.00, \"paymentMode\": \"delayed\", \"paymentDelayMs\": 5000}" },
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollments/paid",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollments", "paid"]
+            }
+          }
+        },
+        {
+          "name": "Check Saga State (CANCELLED after 7s)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Saga is CANCELLED', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().state).to.eql('CANCELLED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{enrollment_url}}/api/sagas/{{saga_id}}",
+              "host": ["{{enrollment_url}}"],
+              "path": ["api", "sagas", "{{saga_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Saga - Manual Review",
+      "item": [
+        {
+          "name": "Disable Refund",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{payment_url}}/api/debug/config?refundEnabled=false",
+              "host": ["{{payment_url}}"],
+              "path": ["api", "debug", "config"],
+              "query": [{ "key": "refundEnabled", "value": "false" }]
+            }
+          }
+        },
+        {
+          "name": "Create Delayed Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('202 Accepted', function () { pm.response.to.have.status(202); pm.collectionVariables.set('saga_id', pm.response.json().sagaId); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "key-norefund-1" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"courseId\": 1, \"userId\": 100, \"amount\": 12000.00, \"paymentMode\": \"delayed\", \"paymentDelayMs\": 5000}" },
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollments/paid",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollments", "paid"]
+            }
+          }
+        },
+        {
+          "name": "Check Saga State (MANUAL_REVIEW)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Saga is MANUAL_REVIEW', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().state).to.eql('MANUAL_REVIEW'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{enrollment_url}}/api/sagas/{{saga_id}}",
+              "host": ["{{enrollment_url}}"],
+              "path": ["api", "sagas", "{{saga_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Gateway & JWT",
+      "item": [
+        {
+          "name": "Bad JWT (Expect 401)",
+          "event": [ { "listen": "test", "script": { "exec": [ "pm.test('401 Unauthorized', function () { pm.response.to.have.status(401); });" ] } } ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer invalid-token" }],
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollment-offers?courseId=1",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollment-offers"],
+              "query": [{ "key": "courseId", "value": "1" }]
+            }
+          }
+        },
+        {
+          "name": "Spoofed X-Role (Expect 403)",
+          "event": [ { "listen": "test", "script": { "exec": [ "pm.test('403 Forbidden', function () { pm.response.to.have.status(403); });" ] } } ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "X-Role", "value": "ADMIN" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"title\": \"Hacked\"}" },
+            "url": {
+              "raw": "{{gateway_url}}/api/courses/1",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "courses", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. API 2.0 & Notification",
+      "item": [
+        {
+          "name": "API 1.0",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "API-Version", "value": "1.0" }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollment-offers?courseId=1",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollment-offers"],
+              "query": [{ "key": "courseId", "value": "1" }]
+            }
+          }
+        },
+        {
+          "name": "API 2.0",
+          "event": [ { "listen": "test", "script": { "exec": [ "pm.test('API 2.0 OK', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().notificationAvailable).to.be.true; });" ] } } ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "API-Version", "value": "2.0" }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollment-offers?courseId=1",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollment-offers"],
+              "query": [{ "key": "courseId", "value": "1" }]
+            }
+          }
+        },
+        {
+          "name": "API without Version",
+          "event": [ { "listen": "test", "script": { "exec": [ "pm.test('400 Bad Request', function () { pm.response.to.have.status(400); });" ] } } ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{gateway_url}}/api/enrollment-offers?courseId=1",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "enrollment-offers"],
+              "query": [{ "key": "courseId", "value": "1" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
