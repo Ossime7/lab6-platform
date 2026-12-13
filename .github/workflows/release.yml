@@ -60,7 +60,7 @@ jobs:
 
       # --- Пункт 9: Публикация JAR и паспорта (только после успешных тестов) ---
       - name: Upload JAR and Passport
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: release-artifacts
           path: |
