@@ -7,7 +7,7 @@ class NotificationDummyTest {
 
     @Test
     void simpleTestThatShouldAlwaysPass() {
-        //assertTrue(true, "This test should pass");
-        assertTrue(false, "Специально сломанный тест");
+        assertTrue(true, "This test should pass");
+        //assertTrue(false, "Специально сломанный тест");
     }
 }
